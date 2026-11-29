@@ -504,3 +504,8 @@ body.has-meetbar { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
 
 /* A meeting that has already started stands out from the rest */
 .rcard.is-live { background: color-mix(in srgb, var(--live) 9%, var(--surface)); border-color: color-mix(in srgb, var(--live) 45%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--live) 25%, transparent); }
+
+.whot-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.whot-grid.shuffling button { animation: whot-shuf .45s ease-in-out 2; }
+@keyframes whot-shuf { 0%, 100% { transform: translateX(0) rotate(0); } 25% { transform: translateX(-6px) rotate(-4deg); } 75% { transform: translateX(6px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .whot-grid.shuffling button { animation: none; } }

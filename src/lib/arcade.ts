@@ -67,27 +67,22 @@ export const throwDistance = (t: Thrower, r: Rng = Math.random) => Math.max(5, M
 export const selfThrow = (power: number) => Math.round((8 + 52 * (1 - Math.abs(power - 0.5) * 2)) * 10) / 10; // power 0..1
 
 // ---------- 2. Danfo Race ----------
+// Five equal racers: nobody is faster on paper. Each step is luck, with the odd burst, so the order is different every time.
 export const RACERS = [
-  { id: "danfo", name: "Danfo", emoji: "🚌", speed: 6 },
-  { id: "keke", name: "Keke", emoji: "🛺", speed: 7 },
-  { id: "okada", name: "Okada", emoji: "🏍️", speed: 9 },
-  { id: "bike", name: "Bicycle", emoji: "🚲", speed: 4 },
+  { id: "danfo", name: "Danfo", emoji: "🚌" },
+  { id: "keke", name: "Keke", emoji: "🛺" },
+  { id: "okada", name: "Okada", emoji: "🏍️" },
+  { id: "bike", name: "Bicycle", emoji: "🚲" },
+  { id: "molue", name: "Molue", emoji: "🚎" },
 ] as const;
-/** One step of the race: every racer moves by speed with some luck. */
-export const raceStep = (progress: number[], r: Rng = Math.random) => progress.map((p, i) => p + RACERS[i].speed * 0.1 + r() * 6);
+export const raceStep = (progress: number[], r: Rng = Math.random) => progress.map((p) => p + 0.8 + r() * 5 + (r() < 0.1 ? r() * 5 : 0));
 export function runRace(r: Rng = Math.random): number {
   let p = RACERS.map(() => 0);
   for (let i = 0; i < 200; i++) { p = raceStep(p, r); const best = Math.max(...p); if (best >= 100) return p.indexOf(best); }
   return 0;
 }
-let raceOdds: number[] | null = null;
-/** Real win chances, worked out by simulating the same race many times, so the shown prices match what happens. */
-export function raceMults(): number[] {
-  if (raceOdds) return raceOdds;
-  const wins = RACERS.map(() => 0), N = 3000;
-  for (let i = 0; i < N; i++) wins[runRace()]++;
-  return (raceOdds = wins.map((w) => multFor(w / N)));
-}
+/** Everyone has the same chance, so everyone pays the same. */
+export const raceMults = (): number[] => RACERS.map(() => multFor(1 / RACERS.length));
 
 // ---------- 3. Higher or Lower ----------
 // The number drifts a little each round, with now and then a big jump, so it can't be read from the number alone.
@@ -122,10 +117,12 @@ export const newTrip = (r: Rng = Math.random): Trip => {
   return { route, cond, line: Math.round((route.mins * cond.factor) / 5) * 5 };
 };
 /** The trip you can't plan for: now and then an accident (much slower) or a shortcut (much faster). */
-export const tripMinutes = (t: Trip, r: Rng = Math.random) => {
-  const e = r(), f = e < 0.12 ? 1.5 : e < 0.22 ? 0.7 : 1;
-  return Math.max(10, Math.round((t.line + bell(r) * t.line * 0.18) * f));
+export type TripEvent = "accident" | "shortcut" | null;
+export const tripRun = (t: Trip, r: Rng = Math.random): { mins: number; event: TripEvent } => {
+  const e = r(), event: TripEvent = e < 0.12 ? "accident" : e < 0.22 ? "shortcut" : null, f = event === "accident" ? 1.5 : event === "shortcut" ? 0.7 : 1;
+  return { mins: Math.max(10, Math.round((t.line + bell(r) * t.line * 0.18) * f)), event };
 };
+export const tripMinutes = (t: Trip, r: Rng = Math.random) => tripRun(t, r).mins;
 export type TripBucket = "quick" | "normal" | "stuck";
 export const TRIP_BUCKETS: { id: TripBucket; label: string }[] = [{ id: "quick", label: "Quick" }, { id: "normal", label: "About right" }, { id: "stuck", label: "Stuck" }];
 export const tripLimits = (t: Trip) => ({ lo: Math.round((t.line * 0.85) / 5) * 5, hi: Math.round((t.line * 1.15) / 5) * 5 });
@@ -139,26 +136,46 @@ export function tripMults(t: Trip): Record<TripBucket, number> {
 
 // ---------- 5. Tug of War ----------
 export const FIGHTERS = [
-  { name: "Mama Put", emoji: "👩🏾‍🍳", power: 8 }, { name: "Danfo Driver", emoji: "🧔🏾", power: 7 },
-  { name: "Jollof Chef", emoji: "🧑🏾‍🍳", power: 6 }, { name: "Gate Man", emoji: "💂🏾", power: 9 },
-  { name: "Tailor", emoji: "🧵", power: 5 },
+  { name: "Chidi", emoji: "🧔🏾", power: 8 }, { name: "Bola", emoji: "👩🏾", power: 6 },
+  { name: "Musa", emoji: "👨🏾‍🦲", power: 9 }, { name: "Ngozi", emoji: "👩🏾‍🦱", power: 7 },
+  { name: "Segun", emoji: "🧑🏾", power: 5 }, { name: "Hauwa", emoji: "👩🏾‍🦰", power: 8 },
 ] as const;
 export const newMatch = (r: Rng = Math.random) => {
   const a = Math.floor(r() * FIGHTERS.length); let b = Math.floor(r() * (FIGHTERS.length - 1)); if (b >= a) b++;
   return [a, b] as const;
 };
-/** Chance that fighter A wins: ratio of their powers (squared, so a stronger rope-puller is clearly favoured). */
-export const tugChance = (a: number, b: number) => { const x = FIGHTERS[a].power ** 2, y = FIGHTERS[b].power ** 2; return x / (x + y); };
-export const tugWinner = (a: number, b: number, r: Rng = Math.random) => (r() < tugChance(a, b) ? 0 : 1);
+/** Chance that fighter A wins. Strength only tilts it a little (35% to 65%), so upsets are common. */
+export const tugChance = (a: number, b: number) => clamp(0.5 + (FIGHTERS[a].power - FIGHTERS[b].power) * 0.03, 0.35, 0.65);
+export const tugWinner = (a: number, b: number, r: Rng = Math.random): 0 | 1 => (r() < tugChance(a, b) ? 0 : 1);
+/** The rope swings back and forth (0 = left side wins, 100 = right side wins) before the winner pulls it home. */
+export function tugPath(winner: 0 | 1, r: Rng = Math.random): number[] {
+  const out: number[] = []; let dir = r() < 0.5 ? -1 : 1;
+  for (let i = 0; i < 9; i++) { out.push(Math.round(50 + dir * (6 + r() * 22))); dir = -dir; }
+  out.push(winner === 0 ? 22 : 78, winner === 0 ? 8 : 92, winner === 0 ? 0 : 100);
+  return out;
+}
 
-// ---------- 6. Pick the Card ----------
-export const CARD_COUNT = 5;
-export const CARD_FACES = ["2♣", "9♦", "K♠", "5♥", "J♣", "7♦"] as const;
-/** Five cards face down, one is the Ace. Picking it right has a 1 in 5 chance. */
-export const cardMult = multFor(1 / CARD_COUNT);
-export const dealCards = (r: Rng = Math.random) => {
-  const ace = Math.floor(r() * CARD_COUNT);
-  const decoys = [...CARD_FACES].sort(() => r() - 0.5);
-  let d = 0;
-  return { ace, faces: Array.from({ length: CARD_COUNT }, (_, i) => (i === ace ? "A♥" : decoys[d++])) };
+// ---------- 6. Pick the Card (Whot cards) ----------
+export type WhotShape = "circle" | "triangle" | "cross" | "square" | "star" | "whot";
+export type WhotCard = { shape: WhotShape; n: number };
+const RUNS: Record<Exclude<WhotShape, "whot">, number[]> = {
+  circle: [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14], triangle: [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
+  cross: [1, 2, 3, 5, 7, 10, 11, 13, 14], square: [1, 2, 3, 5, 7, 10, 11, 13, 14], star: [1, 2, 3, 4, 5, 7, 8],
 };
+export const WHOT_DECK: WhotCard[] = [
+  ...(Object.entries(RUNS) as [Exclude<WhotShape, "whot">, number[]][]).flatMap(([shape, ns]) => ns.map((n) => ({ shape, n }))),
+  ...[0, 1, 2, 3, 4].map(() => ({ shape: "whot" as const, n: 20 })),
+];
+export const whotName = (c: WhotCard) => (c.shape === "whot" ? "Whot 20" : `${c.shape} ${c.n}`);
+export const WHOT_MIN = 6, WHOT_MAX = 10;
+/** One round: a target card, and 6 to 10 face-down cards. Exactly one hides the target; the rest are different cards. */
+export function dealWhot(r: Rng = Math.random) {
+  const count = WHOT_MIN + Math.floor(r() * (WHOT_MAX - WHOT_MIN + 1));
+  const uniq: WhotCard[] = []; const seen = new Set<string>();
+  for (const c of WHOT_DECK) { const k = whotName(c); if (!seen.has(k)) { seen.add(k); uniq.push(c); } }
+  const pool = [...uniq].sort(() => r() - 0.5);
+  const target = pool[0], others = pool.slice(1, count);
+  const at = Math.floor(r() * count);
+  const faces = [...others]; faces.splice(at, 0, target);
+  return { count, target, at, faces, mult: multFor(1 / count) };
+}

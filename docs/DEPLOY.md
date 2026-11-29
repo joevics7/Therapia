@@ -163,3 +163,5 @@ No secret is needed; the URLs limit themselves (calls that come too early do not
 
 ### Games: how they stay fair
 Every price (the x number next to a choice) comes from simulating the real chances, with about 5% taken off, so what is shown matches what happens. Ball Throw comes at one of five speeds (Slow to Lightning) picked at random, and the speed changes the distance; the factors average to 1 so Over and Under stay even. Pick the Card hides one Ace among five cards (about x4.7). Higher or Lower drifts with occasional big jumps and shows recent numbers. Lagos Trip has hidden accidents and shortcuts and three outcomes (Quick, About right, Stuck). After every 8 rounds a centred reminder pops up that can be closed.
+
+Update: Danfo Race now has five equal racers (Danfo, Keke, Okada, Bicycle, Molue), so any of them can win. Lagos Trip plays out as a drive with a car, a clock and a green/yellow/red gauge. Pick the Card shows a target Whot card and hides it among 6 to 10 face-down Whot cards (the payout depends on how many). Tug of War uses fighter names, strength only tilts the odds (35% to 65%), and the flag swings both ways before it settles.
