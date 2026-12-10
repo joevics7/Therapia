@@ -111,7 +111,7 @@ export default function Dashboard() {
         <h2 className="sec-h display">Quick tools</h2>
         <div className="toolgrid">
           {TOOLS.map((x) => (
-            <Link key={x.id} className="toolcard" href={`/tools#${x.id}`}>
+            <Link key={x.id} className="toolcard" href={x.id === "talk" ? "/talk" : `/tools#${x.id}`}>
               <span className="ic">{x.icon}</span><b className="display">{x.name}</b><span className="muted">{x.sub}</span>
             </Link>
           ))}
@@ -126,6 +126,11 @@ export default function Dashboard() {
         </div>
       </section>
 
+      <section className="card promo">
+        <div className="tile ankara pal-c" aria-hidden="true" />
+        <div><h3 className="display">Feeling lonely?</h3><p className="muted">Chat privately with someone who gets it. Text only, fully anonymous.</p></div>
+        <div className="act"><Link className="btn accent sm" href="/talk">Talk to someone</Link></div>
+      </section>
       <section className="card promo">
         <div className="tile ankara pal-b" aria-hidden="true" />
         <div><h3 className="display">Want to talk one-on-one?</h3><p className="muted">Book a voice session with a licensed therapist.</p></div>

@@ -163,3 +163,56 @@ export function Audios({ call, say }: { call: Call; say: Say }) {
     </section>
   );
 }
+
+type SReport = {
+  id: string; created_at: string; reason: string; note: string; status: "open" | "reviewed";
+  reported: { id: string; name: string; paused: boolean; banned: boolean; why: string | null; reports30: number; ratings: number; avg: number | null };
+  transcript: { who: string; body: string; at: string }[] | null;
+};
+const REASON: Record<string, string> = { harassment: "Rude or abusive", sexual: "Sexual messages", scam: "Scam or money", personal: "Asked for personal details", underage: "Seems under 18", other: "Other" };
+
+/** Talk to someone: review reports, see ratings, and pause, clear or remove people. Ratings are only ever shown here. */
+export function Strangers({ call, say }: { call: Call; say: Say }) {
+  const [items, setItems] = useState<SReport[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const load = useCallback(async () => { setItems(((await call("stranger.reports")).data.items as SReport[]) ?? []); }, [call]);
+  useEffect(() => { load(); }, [load]);
+  async function decide(r: SReport, decision: "dismiss" | "pause" | "clear" | "ban") {
+    if (decision === "ban" && !window.confirm(`Remove ${r.reported.name} from Talk to someone for good?`)) return;
+    const res = await call("stranger.decide", { id: r.id, decision });
+    say(res.ok ? "Done." : String(res.data.error ?? "Couldn't save that."));
+    load();
+  }
+  const list = (items ?? []).filter((r) => showAll || r.status === "open");
+  return (
+    <section className="stack">
+      <p className="muted">Reports from Talk to someone. A person is paused automatically after 3 different people report them in 30 days. Reported chats are kept for 30 days so you can read them here.</p>
+      <label className="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />Also show reports already reviewed</label>
+      {items === null && <p className="muted">Loading…</p>}
+      {items && list.length === 0 && <p className="muted">No open reports.</p>}
+      {list.map((r) => (
+        <article className="card stack" key={r.id}>
+          <span className="row" style={{ gap: 8, flexWrap: "wrap", justifyContent: "space-between" }}>
+            <b>{r.reported.name}</b>
+            <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {r.reported.banned ? <span className="badge">Removed</span> : r.reported.paused ? <span className="badge">Paused</span> : null}
+              {r.status === "reviewed" && <span className="badge">Reviewed</span>}
+            </span>
+          </span>
+          <span className="fine">{REASON[r.reason] ?? r.reason} · {new Date(r.created_at).toLocaleString()} · {r.reported.reports30} report{r.reported.reports30 === 1 ? "" : "s"} from different people in 30 days · rating {r.reported.avg === null ? "none yet" : `${r.reported.avg}/5 from ${r.reported.ratings}`}</span>
+          {r.note && <p style={{ margin: 0 }}>&ldquo;{r.note}&rdquo;</p>}
+          {r.transcript
+            ? <details><summary>Read the chat ({r.transcript.length} messages)</summary>
+                <div className="stack" style={{ gap: 4, marginTop: 8 }}>{r.transcript.map((m, i) => <p key={i} style={{ margin: 0 }}><b>{m.who}:</b> {m.body}</p>)}</div></details>
+            : <span className="fine">The chat is no longer stored.</span>}
+          <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {r.status === "open" && <button className="btn soft sm" onClick={() => decide(r, "dismiss")}>Dismiss</button>}
+            {!r.reported.paused && <button className="btn soft sm" onClick={() => decide(r, "pause")}>Pause them</button>}
+            {(r.reported.paused || r.reported.banned) && <button className="btn soft sm" onClick={() => decide(r, "clear")}>Let them back in</button>}
+            {!r.reported.banned && <button className="btn ghost sm" onClick={() => decide(r, "ban")}>Remove for good</button>}
+          </span>
+        </article>
+      ))}
+    </section>
+  );
+}

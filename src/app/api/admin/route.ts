@@ -319,6 +319,55 @@ export async function POST(req: Request) {
       }
 
       // ---------- morning motivation ----------
+      // ---------- Talk to someone: reports, ratings and who is paused ----------
+      case "stranger.reports": {
+        const rep = await db.from("stranger_reports").select("id,chat_id,reporter,reported,reason,note,status,created_at").order("created_at", { ascending: false }).limit(100);
+        if (rep.error) return bad("Couldn't load reports.", 500);
+        const rows = rep.data ?? [];
+        const users = [...new Set(rows.flatMap((r) => [r.reported, r.reporter]))];
+        const [profs, stat, rates] = await Promise.all([
+          users.length ? db.from("profiles").select("user_id,username,display_name").in("user_id", users) : Promise.resolve({ data: [] as { user_id: string; username: string | null; display_name: string | null }[] }),
+          users.length ? db.from("stranger_status").select("user_id,paused,banned,paused_reason").in("user_id", users) : Promise.resolve({ data: [] as { user_id: string; paused: boolean; banned: boolean; paused_reason: string | null }[] }),
+          users.length ? db.from("stranger_ratings").select("rated,score").in("rated", users) : Promise.resolve({ data: [] as { rated: string; score: number }[] }),
+        ]);
+        const name = (id: string) => { const p = (profs.data ?? []).find((x) => x.user_id === id); return p?.username || p?.display_name || "Unknown"; };
+        const since = Date.now() - 30 * 86400_000;
+        const items = await Promise.all(rows.map(async (r) => {
+          const st = (stat.data ?? []).find((x) => x.user_id === r.reported);
+          const mine = (rates.data ?? []).filter((x) => x.rated === r.reported);
+          let transcript: { who: string; body: string; at: string }[] | null = null;
+          if (r.chat_id) {
+            const m = await db.from("stranger_messages").select("sender,body,created_at").eq("chat_id", r.chat_id).order("id").limit(200);
+            if (!m.error && (m.data ?? []).length) transcript = (m.data ?? []).map((x) => ({ who: x.sender === r.reported ? "Reported person" : "Reporter", body: x.body, at: x.created_at }));
+          }
+          return {
+            id: r.id, created_at: r.created_at, reason: r.reason, note: r.note, status: r.status,
+            reported: {
+              id: r.reported, name: name(r.reported), paused: !!st?.paused, banned: !!st?.banned, why: st?.paused_reason ?? null,
+              reports30: new Set(rows.filter((x) => x.reported === r.reported && new Date(x.created_at).getTime() > since).map((x) => x.reporter)).size,
+              ratings: mine.length, avg: mine.length ? Math.round((mine.reduce((s, x) => s + x.score, 0) / mine.length) * 10) / 10 : null,
+            },
+            transcript,
+          };
+        }));
+        return J({ items });
+      }
+      case "stranger.decide": {
+        const id = str(b.id, 40), act = str(b.decision, 10);
+        if (!UUID.test(id) || !["dismiss", "pause", "clear", "ban"].includes(act)) return bad("Bad request.");
+        const rep = await db.from("stranger_reports").select("reported").eq("id", id).maybeSingle();
+        if (!rep.data) return bad("Report not found.", 404);
+        const who = rep.data.reported as string;
+        if (act === "dismiss") {
+          await db.from("stranger_reports").update({ status: "reviewed" }).eq("id", id);
+        } else {
+          const flags = act === "pause" ? { paused: true, banned: false, paused_reason: "Paused by an admin" } : act === "ban" ? { paused: true, banned: true, paused_reason: "Removed by an admin" } : { paused: false, banned: false, paused_reason: null };
+          const up = await db.from("stranger_status").upsert({ user_id: who, ...flags, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+          if (up.error) return bad("Couldn't save that.", 500);
+          await db.from("stranger_reports").update({ status: "reviewed" }).eq("reported", who).eq("status", "open");
+        }
+        return J({ ok: true });
+      }
       case "motivations.list": {
         const topic = str(b.topic, 20) || "all";
         let q = db.from("motivations").select("id, body, active, topics, created_at", { count: "exact" });

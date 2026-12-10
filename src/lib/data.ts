@@ -1,6 +1,7 @@
 // Static content for the tools. Therapists, groups, blog posts and audio live in the database and are edited in /admin.
 
 export const TOOLS = [
+  { id: "talk", name: "Talk to someone", sub: "Private text chat with a stranger who gets it", icon: "💬" },
   { id: "breathe", name: "Breathe", sub: "One minute, box breathing", icon: "≋" },
   { id: "ground", name: "Ground yourself", sub: "The 5-4-3-2-1 steps", icon: "✦" },
   { id: "journal", name: "Journal", sub: "A private place to write", icon: "✎" },

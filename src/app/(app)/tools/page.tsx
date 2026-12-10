@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { PageHead, useToast } from "@/components/ui";
 import AudioTool from "@/components/AudioTool";
@@ -10,8 +11,8 @@ import { useQuickExit } from "@/components/QuickExit";
 import { GROUND, PROMPTS, TOOLS } from "@/lib/data";
 import { useStored } from "@/lib/store";
 
-type ToolId = (typeof TOOLS)[number]["id"];
-const IDS = TOOLS.map((t) => t.id) as string[];
+type ToolId = Exclude<(typeof TOOLS)[number]["id"], "talk">;
+const IDS = TOOLS.filter((t) => t.id !== "talk").map((t) => t.id) as string[];
 
 export default function Tools() {
   const [tool, setTool] = useState<ToolId | null>(null);
@@ -37,7 +38,11 @@ export default function Tools() {
       <>
         <PageHead title="Tools" sub="Small things you can do right now." />
         <div className="toolgrid">
-          {TOOLS.map((x) => (
+          {TOOLS.map((x) => x.id === "talk" ? (
+            <Link key={x.id} className="toolcard" href="/talk">
+              <span className="ic">{x.icon}</span><b className="display">{x.name}</b><span className="muted">{x.sub}</span>
+            </Link>
+          ) : (
             <button key={x.id} className="toolcard" onClick={() => open(x.id)}>
               <span className="ic">{x.icon}</span><b className="display">{x.name}</b><span className="muted">{x.sub}</span>
             </button>
