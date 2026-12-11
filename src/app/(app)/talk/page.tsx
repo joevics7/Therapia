@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HelpSheet, PageHead, Sheet, useToast } from "@/components/ui";
+import { authPost } from "@/lib/api";
+import { enablePush, pushActive, pushState } from "@/lib/push";
 import { needLabel } from "@/lib/needs";
 import { supabase } from "@/lib/supabase";
 
@@ -35,7 +37,10 @@ export default function Talk() {
   const [open, setOpen] = useState<Contact | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<Contact | null>(null);
   const [busy, setBusy] = useState(false);
+  const [canNotify, setCanNotify] = useState(false);
   const { say, toast } = useToast();
+
+  useEffect(() => { pushActive().then((on) => setCanNotify(!on && pushState() === "ready")); }, []);
 
   const loadMe = useCallback(async () => {
     const { data, error } = await supabase().rpc("stranger_me");
@@ -70,6 +75,7 @@ export default function Talk() {
       loadMe(); return;
     }
     setOpen(null);
+    if (!c.invited) authPost("/api/push/chat-request", { chat: data }).catch(() => {}); // lets them know, if they turned notifications on
     setChatId(data as string); setView("chat");
   }
   async function removeContact(c: Contact) {
@@ -148,6 +154,12 @@ export default function Talk() {
       {me && (me.contacts.length > 0 || me.pending.length > 0) && (
       <div className="stack">
         <div className="eyebrow">Your contacts</div>
+        {canNotify && (
+          <div className="card row" style={{ gap: 12, alignItems: "center" }}>
+            <span className="fine" style={{ flex: 1 }}>Get a notification when a contact wants to chat.</span>
+            <button className="btn soft sm" onClick={async () => { const ok = await enablePush(); say(ok ? "Notifications are on." : "Couldn't turn on notifications."); if (ok) setCanNotify(false); }}>Turn on</button>
+          </div>
+        )}
         {me?.pending.map((c) => (
           <button key={c.id} className="card row adm-line" style={{ textAlign: "left", gap: 12, cursor: "pointer" }} onClick={() => { setChatId(c.id); setView("chat"); }}>
             <span style={{ fontSize: 26 }} aria-hidden="true">🤝</span>
