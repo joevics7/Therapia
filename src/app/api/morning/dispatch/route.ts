@@ -16,7 +16,7 @@ export async function POST() {
   if (!pub || !priv || !db) return NextResponse.json({ status: "unavailable" });
   const limit = await db.rpc("rate_allow", { p_key: "morning:dispatch", p_max: 40, p_window_secs: 3600 });
   if (limit.data === false) return NextResponse.json({ status: "limited" });
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.theraping.app", pub, priv);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.offchest.app", pub, priv);
 
   const due = await db.rpc("due_morning");
   const rows = (due.data ?? []) as { user_id: string; local_day: string }[];

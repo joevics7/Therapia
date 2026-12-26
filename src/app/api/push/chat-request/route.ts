@@ -43,7 +43,7 @@ export async function POST(req: Request) {
   const prof = await db.from("profiles").select("username,display_name").eq("user_id", uid).maybeSingle();
   const name = (prof.data as { username?: string; display_name?: string } | null)?.username || (prof.data as { display_name?: string } | null)?.display_name || "A contact";
 
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.theraping.app", pub, priv);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "https://www.offchest.app", pub, priv);
   const subs = await db.from("push_subscriptions").select("id,endpoint,p256dh,auth").eq("user_id", other);
   const payload = JSON.stringify({ title: "Chat request", body: `${name} would like to chat.`, url: "/talk", tag: "chat-request" });
   let sent = 0;

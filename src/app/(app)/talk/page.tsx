@@ -145,7 +145,7 @@ export default function Talk() {
   return (
     <div className="pg-narrow stack">
       {toast}
-      <PageHead title="Talk to someone" sub="A private text chat with another person on Therapia." />
+      <PageHead title="Talk to someone" sub="A private text chat with another person on OffChest." />
       {me?.blocked && <div className="card" role="alert"><b>This feature is paused for your account.</b><p className="muted">A report is being reviewed. Groups and tools still work as normal.</p></div>}
       {me && me.contacts.some((c) => c.invited) && (
         <div className="card" role="status"><b>{me.contacts.filter((c) => c.invited).map((c) => c.name).join(", ")} would like to chat.</b><p className="muted">Tap their name below to accept.</p></div>
