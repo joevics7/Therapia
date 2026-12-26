@@ -4,11 +4,16 @@ import { AuthProvider } from "@/components/AuthProvider";
 import MeetingProvider from "@/components/MeetingProvider";
 import { QuickExitProvider } from "@/components/QuickExit";
 
+const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://www.offchest.app").replace(/\/$/, "");
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE),
   title: "OffChest",
   description: "Anonymous voice support groups. Say it out loud. Nobody has to know it's you.",
+  applicationName: "OffChest",
+  openGraph: { title: "OffChest", description: "Anonymous voice support groups. Say it out loud. Nobody has to know it's you.", siteName: "OffChest", type: "website" },
+  twitter: { card: "summary_large_image", title: "OffChest", description: "Anonymous voice support groups. Say it out loud. Nobody has to know it's you." },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f4fb" }, { media: "(prefers-color-scheme: dark)", color: "#120d29" }] };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
